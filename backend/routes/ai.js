@@ -9,30 +9,31 @@ router.post("/suggest", async (req, res) => {
     const { title } = req.body;
     if (!title) return res.status(400).json({ message: "Task title is required" });
 
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${process.env.GEMINI_API_KEY}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                {
-                  text: `You are a productivity assistant. Given the task title: "${title}", write a concise, actionable task description in 2-3 sentences. Include what needs to be done, why it matters, and a quick tip to complete it efficiently. Just return the description, no extra text.`,
-                },
-              ],
-            },
-          ],
-        }),
-      }
-    );
+    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${process.env.GROQ_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: "llama-3.3-70b-versatile",
+        messages: [
+          {
+            role: "user",
+            content: `You are a productivity assistant. Given the task title: "${title}", write a concise, actionable task description in 2-3 sentences. Include what needs to be done, why it matters, and a quick tip to complete it efficiently. Just return the description, no extra text.`,
+          },
+        ],
+        max_tokens: 200,
+        temperature: 0.7,
+      }),
+    });
 
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error?.message || "Gemini API error");
+    if (!response.ok) throw new Error(data.error?.message || "Groq API error");
 
-    const suggestion = data.candidates[0].content.parts[0].text;
+    const suggestion = data.choices[0].message.content;
     res.json({ suggestion });
+
   } catch (err) {
     res.status(500).json({ message: "AI error", error: err.message });
   }
